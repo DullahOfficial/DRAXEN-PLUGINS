@@ -7,9 +7,9 @@ var videotime = 60000 // 1000 min
 const { getBuffer, getGroupAdmins, getRandom, h2k, isUrl, Json, runtime, sleep, fetchJson } = require('../lib/functions')
 
 cmd({
-    pattern: "yts",
-    alias: ["ytsearch"],
-    use: '.yts jawad',
+    pattern: "ytsearch",
+    alias: ["ytfind"],
+    use: '.ytsearch draxen',
     react: "🔎",
     desc: "Search and get details from YouTube.",
     category: "search",

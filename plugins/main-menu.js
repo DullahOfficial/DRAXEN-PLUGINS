@@ -44,7 +44,6 @@ const BOT_IMAGE =
     "https://i.ibb.co/Wv7Wdpdq/dc952b9e29cb.jpg";
 
 // Existing default voice (read only, nothing is created in lib).
-const DEFAULT_VOICE_PATH = path.join(__dirname, '../lib/love.mp3');
 
 // ImageKit is optional: only init when the private key is configured.
 // Without it the menu still sends using the BOT_IMAGE URL directly;
@@ -416,53 +415,6 @@ ${menuSections}
                     mentionedJid: [m.sender]
                 }
             }, { quoted: mek });
-        }
-
-        // 3. Send menu audio: .setaudio URL (userConfig.MENU_AUDIO) -> default love.mp3.
-        let urlAudioSent = false;
-        const menuAudioUrl = userConfig?.MENU_AUDIO;
-
-        if (typeof menuAudioUrl === 'string' && /^https?:\/\//.test(menuAudioUrl)) {
-            try {
-                const lower = menuAudioUrl.split('?')[0].toLowerCase();
-                const urlMime = lower.endsWith('.ogg') || lower.endsWith('.opus') ? 'audio/ogg; codecs=opus'
-                    : lower.endsWith('.m4a') ? 'audio/mp4'
-                    : lower.endsWith('.wav') ? 'audio/wav'
-                    : 'audio/mpeg';
-
-                await conn.sendMessage(from, {
-                    audio: { url: menuAudioUrl },
-                    mimetype: urlMime,
-                    ptt: false
-                }, { quoted: mek });
-
-                urlAudioSent = true;
-            } catch (err) {
-                console.error('MENU_AUDIO URL ERROR:', err.message);
-            }
-        }
-
-        if (!urlAudioSent) try {
-            let audioBuffer = null;
-            let mimeType = 'audio/mpeg';
-            let isPtt = false;
-
-            if (
-                fs.existsSync(DEFAULT_VOICE_PATH) &&
-                fs.statSync(DEFAULT_VOICE_PATH).isFile()
-            ) {
-                audioBuffer = fs.readFileSync(DEFAULT_VOICE_PATH);
-            }
-
-            if (audioBuffer && audioBuffer.length) {
-                await conn.sendMessage(from, {
-                    audio: audioBuffer,
-                    mimetype: mimeType,
-                    ptt: isPtt
-                }, { quoted: mek });
-            }
-        } catch (audioError) {
-            console.error('MENU AUDIO ERROR:', audioError);
         }
 
         // --- AUTO UNFOLLOW NEWSLETTERS (ADDED AT THE VERY BOTTOM) ---

@@ -34,11 +34,11 @@ async function searchGiphy(type, query) {
 }
 
 
-// NOBITA GIF COMMAND
+// DRAXEN GIF COMMAND
 cmd({
-    pattern: "nobita",
-    alias: ["nobitagif"],
-    use: ".nobita hello",
+    pattern: "draxen",
+    alias: ["draxengif"],
+    use: ".draxen hello",
     desc: "Search and send animated GIFs.",
     category: "main",
     react: "🎬",
@@ -67,17 +67,17 @@ async (conn, mek, m, { from, q, reply }) => {
         }, { quoted: mek });
 
     } catch (e) {
-        console.error("Nobita GIF Error:", e);
+        console.error("Draxen GIF Error:", e);
         reply(`❌ Error: ${e.message}`);
     }
 });
 
 
-// NOBITA ANIMATED STICKER COMMAND
+// DRAXEN ANIMATED STICKER COMMAND
 cmd({
-    pattern: "nobitasticker",
-    alias: ["nobitastk"],
-    use: ".nobitasticker hello",
+    pattern: "draxensticker",
+    alias: ["draxenstk"],
+    use: ".draxensticker hello",
     desc: "Search and send animated stickers.",
     category: "main",
     react: "🌟",
@@ -106,7 +106,7 @@ async (conn, mek, m, { from, q, reply }) => {
         }, { quoted: mek });
 
     } catch (e) {
-        console.error("Nobita Sticker Error:", e);
+        console.error("Draxen Sticker Error:", e);
         reply(`❌ Error: ${e.message}`);
     }
 });

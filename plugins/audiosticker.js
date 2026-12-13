@@ -200,7 +200,7 @@ async function downloadBuffer(info, mek, conn) {
 
 function buildExifPayload(packname, author) {
 	const json = {
-		'sticker-pack-id': 'com.nobitamd.audiosticker',
+		'sticker-pack-id': 'com.draxenmini.audiosticker',
 		'sticker-pack-name': String(packname ?? ''),
 		'sticker-pack-publisher': String(author ?? ''),
 		emojis: ['🔊']

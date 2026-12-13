@@ -79,8 +79,8 @@ async function convertToVoiceNote(buffer) {
     }
 
     const id = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-    const inputFile = path.join(os.tmpdir(), `nobita-${id}.input`);
-    const outputFile = path.join(os.tmpdir(), `nobita-${id}.ogg`);
+    const inputFile = path.join(os.tmpdir(), `draxen-${id}.input`);
+    const outputFile = path.join(os.tmpdir(), `draxen-${id}.ogg`);
 
     try {
         fs.writeFileSync(inputFile, buffer);
