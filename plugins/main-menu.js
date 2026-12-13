@@ -46,11 +46,16 @@ const BOT_IMAGE =
 // Existing default voice (read only, nothing is created in lib).
 const DEFAULT_VOICE_PATH = path.join(__dirname, '../lib/love.mp3');
 
-const imagekit = new ImageKit({
-    publicKey: 'public_Il076gmSYCQTOQOSG4WTg44kurs=',
-    privateKey: process.env.IMAGEKIT_PRIVATE_KEY || "",
-    urlEndpoint: 'https://ik.imagekit.io/hnkplymun'
-});
+// ImageKit is optional: only init when the private key is configured.
+// Without it the menu still sends using the BOT_IMAGE URL directly;
+// only .dp/.setaudio uploads from replied media need ImageKit.
+const imagekit = process.env.IMAGEKIT_PRIVATE_KEY
+    ? new ImageKit({
+        publicKey: process.env.IMAGEKIT_PUBLIC_KEY || 'public_Il076gmSYCQTOQOSG4WTg44kurs=',
+        privateKey: process.env.IMAGEKIT_PRIVATE_KEY,
+        urlEndpoint: process.env.IMAGEKIT_URL_ENDPOINT || 'https://ik.imagekit.io/hnkplymun'
+    })
+    : null;
 
 // Download media and always return a Buffer
 async function getMediaBuffer(conn, quoted, type) {
@@ -117,6 +122,10 @@ async function getMediaBuffer(conn, quoted, type) {
 
 // Upload a buffer to ImageKit (npm package) and return the public URL
 async function uploadMedia(buffer, extension) {
+    if (!imagekit) {
+        throw new Error('ImageKit not configured (IMAGEKIT_PRIVATE_KEY env missing). URL de kar set karein, maslan .dp <url>.');
+    }
+
     if (!Buffer.isBuffer(buffer) || !buffer.length) {
         throw new Error('Nothing to upload (empty file).');
     }
