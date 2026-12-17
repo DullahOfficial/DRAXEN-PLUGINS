@@ -1,5 +1,4 @@
 
-
 const config = require('../config');
 const { cmd, commands } = require('../command');
 const fs = require('fs');
@@ -9,43 +8,26 @@ const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
 const ImageKit = require('imagekit');
 
 // ==========================================
-// DRAXEN-MINI CLEAN DARK RED MENU
+// DRAXEN-MINI DARK RED MENU
 // ==========================================
 
-const toSmallCaps = (text) => {
-    if (!text || typeof text !== 'string') return '';
-
-    const map = {
-        a:'ᴀ',b:'ʙ',c:'ᴄ',d:'ᴅ',e:'ᴇ',f:'ғ',g:'ɢ',h:'ʜ',i:'ɪ',
-        j:'ᴊ',k:'ᴋ',l:'ʟ',m:'ᴍ',n:'ɴ',o:'ᴏ',p:'ᴘ',q:'ǫ',r:'ʀ',
-        s:'s',t:'ᴛ',u:'ᴜ',v:'ᴠ',w:'ᴡ',x:'x',y:'ʏ',z:'ᴢ'
-    };
-
-    return text.split('').map(c => map[c.toLowerCase()] || c).join('');
-};
+const BOT_IMAGE = "https://i.ibb.co/Wv7Wdpdq/dc952b9e29cb.jpg";
 
 // ==========================================
 // CATEGORY FORMAT
 // ==========================================
 
 const formatCategory = (category, cmds) => {
-    const validCmds = cmds.filter(c => c.pattern && c.pattern.trim());
+    const validCmds = cmds.filter(
+        c => c.pattern && c.pattern.trim() !== ''
+    );
 
     if (!validCmds.length) return '';
 
-    const title = `\n\n🔴 *${toSmallCaps(category.toUpperCase())}*\n`;
-    const body = validCmds.map(c =>
-        `  ⬥ ${toSmallCaps(c.pattern)}`
-    ).join('\n');
-
-    return title + body;
+    return `\n\n*╭━━〔 🔴 ${category.toUpperCase()} 〕*
+${validCmds.map(c => `*┃ ⬡ ${c.pattern}*`).join('\n')}
+*╰━━━━━━━━━━━━━━*`;
 };
-
-// ==========================================
-// DEFAULT IMAGE
-// ==========================================
-
-const BOT_IMAGE = "https://i.ibb.co/Wv7Wdpdq/dc952b9e29cb.jpg";
 
 // ==========================================
 // IMAGEKIT
@@ -80,8 +62,8 @@ async function getMediaBuffer(conn, quoted, type) {
     try {
         const node = quoted.msg || quoted.message?.[`${type}Message`] || quoted;
         const stream = await downloadContentFromMessage(node, type);
-        let buf = Buffer.alloc(0);
 
+        let buf = Buffer.alloc(0);
         for await (const chunk of stream) {
             buf = Buffer.concat([buf, chunk]);
         }
@@ -134,7 +116,7 @@ async function uploadMedia(buffer, extension) {
 }
 
 // ==========================================
-// MIME TYPE
+// GET MIME
 // ==========================================
 
 function getQuotedMime(quoted) {
@@ -161,7 +143,10 @@ cmd({
     react: "🖼️",
     filename: __filename
 },
-async (conn, mek, m, { quoted, reply, args, isCreator, userConfig, updateUserConfig, sanitizedNumber }) => {
+async (conn, mek, m, {
+    quoted, reply, args, isCreator,
+    userConfig, updateUserConfig, sanitizedNumber
+}) => {
     try {
         if (!isCreator) return reply("*📛 OWNER ONLY COMMAND.*");
 
@@ -177,7 +162,8 @@ async (conn, mek, m, { quoted, reply, args, isCreator, userConfig, updateUserCon
             }
 
             const buffer = await getMediaBuffer(conn, q, 'image');
-            const ext = mime.includes('png') ? '.png' : mime.includes('webp') ? '.webp' : '.jpg';
+            const ext = mime.includes('png') ? '.png'
+                : mime.includes('webp') ? '.webp' : '.jpg';
 
             imageUrl = await uploadMedia(buffer, ext);
         }
@@ -189,7 +175,7 @@ async (conn, mek, m, { quoted, reply, args, isCreator, userConfig, updateUserCon
         userConfig.BOT_IMAGE = imageUrl;
         await updateUserConfig(sanitizedNumber, userConfig);
 
-        return reply("✅ *MENU IMAGE UPDATED!*\n\nUse .menu to check.");
+        return reply("✅ *DRAXEN-MINI IMAGE UPDATED!*\n\nUse .menu to check.");
 
     } catch (e) {
         console.error('SET DP ERROR:', e);
@@ -210,7 +196,10 @@ cmd({
     react: "🎙️",
     filename: __filename
 },
-async (conn, mek, m, { quoted, reply, args, isCreator, userConfig, updateUserConfig, sanitizedNumber }) => {
+async (conn, mek, m, {
+    quoted, reply, args, isCreator,
+    userConfig, updateUserConfig, sanitizedNumber
+}) => {
     try {
         if (!isCreator) return reply("*📛 OWNER ONLY COMMAND.*");
 
@@ -228,8 +217,7 @@ async (conn, mek, m, { quoted, reply, args, isCreator, userConfig, updateUserCon
             const buffer = await getMediaBuffer(conn, q, 'audio');
             const ext = mime.includes('ogg') ? '.ogg'
                 : mime.includes('mp4') || mime.includes('m4a') ? '.m4a'
-                : mime.includes('wav') ? '.wav'
-                : '.mp3';
+                : mime.includes('wav') ? '.wav' : '.mp3';
 
             audioUrl = await uploadMedia(buffer, ext);
         }
@@ -241,7 +229,7 @@ async (conn, mek, m, { quoted, reply, args, isCreator, userConfig, updateUserCon
         userConfig.MENU_AUDIO = audioUrl;
         await updateUserConfig(sanitizedNumber, userConfig);
 
-        return reply("✅ *MENU AUDIO UPDATED!*\n\nUse .menu to check.");
+        return reply("✅ *DRAXEN-MINI AUDIO UPDATED!*\n\nUse .menu to check.");
 
     } catch (e) {
         console.error('SETAUDIO ERROR:', e);
@@ -262,7 +250,9 @@ cmd({
     react: "🔴",
     filename: __filename
 },
-async (conn, mek, m, { from, reply, userConfig }) => {
+async (conn, mek, m, {
+    from, reply, userConfig
+}) => {
     try {
         await conn.sendPresenceUpdate('composing', from);
 
@@ -271,40 +261,59 @@ async (conn, mek, m, { from, reply, userConfig }) => {
 
         const categories = [
             ...new Set(allCommands.map(c => c.category))
-        ].filter(cat => typeof cat === 'string' && cat.trim() && cat !== 'undefined');
+        ].filter(cat =>
+            typeof cat === 'string' &&
+            cat.trim() !== '' &&
+            cat !== 'undefined'
+        );
 
         let menuSections = '';
 
         for (const category of categories) {
             const categoryCommands = allCommands.filter(
-                c => c.category === category && c.pattern && c.pattern.trim()
+                c => c.category === category &&
+                c.pattern &&
+                c.pattern.trim() !== ''
             );
 
             menuSections += formatCategory(category, categoryCommands);
         }
 
-        const BOT_NAME = userConfig?.BOT_NAME || config.BOT_NAME || "DRAXEN-MINI";
-        const OWNER_NAME = userConfig?.OWNER_NAME || config.OWNER_NAME || "DULLAH XMD";
-        const PREFIX = userConfig?.PREFIX || config.PREFIX || ".";
-        const MODE = userConfig?.MODE || config.MODE || "private";
-        const VERSION = userConfig?.VERSION || config.VERSION || "1.0.0";
-        const DESCRIPTION = userConfig?.DESCRIPTION || config.DESCRIPTION || "";
+        // BOT SETTINGS
 
-        const dec = `🔴 *${BOT_NAME}*
+        const BOT_NAME =
+            userConfig?.BOT_NAME || config.BOT_NAME || "DRAXEN-MINI";
 
-┌─「 BOT INFORMATION 」
-│
-├ 👤 Owner: ${OWNER_NAME}
-├ ⚡ Commands: ${totalCommands}
-├ ⏱️ Runtime: ${runtime(process.uptime())}
-├ ⚙️ Prefix: ${PREFIX}
-├ 🌐 Mode: ${MODE}
-└ 📦 Version: ${VERSION}
-${menuSections}
+        const OWNER_NAME =
+            userConfig?.OWNER_NAME || config.OWNER_NAME || "DULLAH XMD";
 
-━━━━━━━━━━━━━━━━━━
-🔴 *DRAXEN-MINI*
-_ Fast • Reliable • Powerful _
+        const PREFIX =
+            userConfig?.PREFIX || config.PREFIX || ".";
+
+        const MODE =
+            userConfig?.MODE || config.MODE || "public";
+
+        const VERSION =
+            userConfig?.VERSION || config.VERSION || "1.0.0";
+
+        const DESCRIPTION =
+            userConfig?.DESCRIPTION || config.DESCRIPTION || "";
+
+        // MENU DESIGN
+
+        const dec = `*╭┈───〔 ${BOT_NAME} 〕┈───⊷*
+*├▢ 🤖 Owner:* ${OWNER_NAME}
+*├▢ 📜 Commands:* ${totalCommands}
+*├▢ ⏱️ Runtime:* ${runtime(process.uptime())}
+*├▢ 📦 Prefix:* ${PREFIX}
+*├▢ ⚙️ Mode:* ${MODE}
+*├▢ 🏷️ Version:* ${VERSION}
+*╰───────────────────⊷*${menuSections}
+
+*╭───────────────*
+*┃ 🔴 DRAXEN-MINI*
+*┃ Fast • Reliable • Powerful*
+*╰───────────────*
 
 ${DESCRIPTION}`;
 
@@ -386,3 +395,5 @@ ${DESCRIPTION}`;
         return reply(`Error: ${e.message || e}`);
     }
 });
+
+
