@@ -3,7 +3,7 @@ const { cmd } = require("../command");
 
 // ᴅʀᴀxᴇɴ-ᴍɪɴɪ YouTube play / video
 // Backend: Qadeer XTech APIs (search + play/video race engines)
-const API = "https://qadeer-ai-api.vercel.app";
+const API = "https://qadeerxd-apis.onrender.com";
 
 async function searchFirst(query) {
     const res = await axios.get(`${API}/search/youtube`, {
