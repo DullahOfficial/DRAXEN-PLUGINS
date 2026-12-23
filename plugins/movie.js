@@ -17,10 +17,22 @@ async (conn, mek, m, { from, q, reply }) => {
         const query = (q || "").trim();
         if (!query) return reply("🎬 *ᴅʀᴀxᴇɴ-ᴍɪɴɪ Movie*\n\nMovie ka naam likho.\nExample: .movie Pathaan");
 
-        const search = await axios.get(`${API}/movie/filmysearch`, {
-            params: { q: query }, timeout: 60000
-        });
-        const results = search.data?.result || [];
+        // Query normalization: "spiderman" -> "spider man" etc., try variants until results
+        const variants = [...new Set([
+            query,
+            query.replace(/-/g, ' '),
+            query.replace(/spiderman/gi, 'spider man').replace(/ironman/gi, 'iron man')
+                 .replace(/superman/gi, 'super man').replace(/antman/gi, 'ant man')
+                 .replace(/aquaman/gi, 'aqua man').replace(/deadpool/gi, 'dead pool')
+        ])];
+        let results = [];
+        for (const v of variants) {
+            const search = await axios.get(`${API}/movie/filmysearch`, {
+                params: { q: v }, timeout: 60000
+            });
+            results = search.data?.result || [];
+            if (results.length) break;
+        }
         if (!results.length) return reply(`❌ "${query}" movie nahi mili. Naam check karke dobara try karo.\n\n> *© POWERED BY ᴅʀᴀxᴇɴ-ᴍɪɴɪ*`);
 
         const first = results[0];
