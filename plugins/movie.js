@@ -104,13 +104,16 @@ async function downloadAndSend(conn, mek, from, reply, hit) {
         movieBusy = true;
         let videoFile = null;
         try {
-            const proxyUrl = `${API}/movie/movieboxdownload?subjectId=${encodeURIComponent(hit.subjectId || '')}&detailPath=${encodeURIComponent(hit.detailPath)}&quality=${pick.resolution || 360}&title=${encodeURIComponent(title)}`;
-            const tryUrls = [pick.url, proxyUrl];
+            // Meer API proxy FIRST: GlobalMovie /proxy-api/dl CDN 429 ko bypass
+            // karta hai (Falcon MD isi liye chalta hai). Key Render env mein hai.
+            const gmProxyUrl = `${API}/movie/globalmovieproxy?url=${encodeURIComponent(pick.url)}&name=${encodeURIComponent(safeName)}&dp=${encodeURIComponent(hit.detailPath)}`;
+            const mbProxyUrl = `${API}/movie/movieboxdownload?subjectId=${encodeURIComponent(hit.subjectId || '')}&detailPath=${encodeURIComponent(hit.detailPath)}&quality=${pick.resolution || 360}&title=${encodeURIComponent(title)}`;
+            const tryUrls = [gmProxyUrl, pick.url, mbProxyUrl];
             let lastErr = null;
             for (const u of tryUrls) {
                 try {
                     videoFile = await downloadToTempFile(u, {
-                        timeout: 180000,
+                        timeout: 900000,
                         headers: { 'User-Agent': 'Mozilla/5.0' },
                         maxBytes: 2 * 1024 * 1024 * 1024,
                         label: 'movie'
