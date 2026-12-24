@@ -15,9 +15,7 @@ cmd({
         const url = args.join(" ").trim();
 
         if (!url || !/^https?:\/\/(www\.)?mediafire\.com\//i.test(url)) {
-            return reply(
-                "❌ Please provide a valid MediaFire URL.\n\nExample:\n.mediafire https://www.mediafire.com/file/..."
-            );
+            return reply("❌ Please provide a valid MediaFire URL.");
         }
 
         await conn.sendMessage(from, {
@@ -25,30 +23,30 @@ cmd({
         });
 
         // QADEER-XTECH API
-        const apiUrl =
-            "https://qadeer-xtech-apis.vercel.app/downloader/mediafire";
+        const apiUrl = "https://qadeer-xtech-apis.vercel.app/downloader/mediafire";
 
-        const { data } = await axios.get(apiUrl, {
+        // STEP 1: Get file information
+        const apiResponse = await axios.get(apiUrl, {
             params: { url },
-            timeout: 60000
+            timeout: 60000,
+            validateStatus: () => true
         });
 
-        // Read API response
-        const result = data?.result?.result;
+        console.log("MEDIAFIRE API STATUS:", apiResponse.status);
+        console.log("MEDIAFIRE API RESPONSE:", apiResponse.data);
 
-        if (
-            !data?.status ||
-            !result ||
-            !result.downloads ||
-            !result.downloads.length
-        ) {
-            throw new Error("MediaFire API returned no download link.");
+        if (apiResponse.status !== 200) {
+            throw new Error(`API Error: HTTP ${apiResponse.status}`);
         }
 
-        const fileName =
-            result.filename ||
-            result.title ||
-            "MediaFire_File";
+        const data = apiResponse.data;
+        const result = data?.result?.result;
+
+        if (!data?.status || !result?.downloads?.length) {
+            throw new Error("API did not return a download link.");
+        }
+
+        const fileName = result.filename || result.title || "MediaFire_File";
 
         const downloadUrl = result.downloads.find(
             item => item.type === "file" && item.url
@@ -58,54 +56,57 @@ cmd({
             throw new Error("Direct download URL not found.");
         }
 
-        // Download file
-        const response = await axios.get(downloadUrl, {
+        // STEP 2: Download the actual file
+        const fileResponse = await axios.get(downloadUrl, {
             responseType: "arraybuffer",
             timeout: 180000,
             maxContentLength: 100 * 1024 * 1024,
             maxBodyLength: 100 * 1024 * 1024,
             headers: {
                 "User-Agent": "Mozilla/5.0"
-            }
+            },
+            validateStatus: () => true
         });
 
-        const buffer = Buffer.from(response.data);
+        console.log("MEDIAFIRE FILE STATUS:", fileResponse.status);
+        console.log("MEDIAFIRE FILE TYPE:", fileResponse.headers["content-type"]);
 
-        if (!buffer.length) {
+        if (fileResponse.status < 200 || fileResponse.status >= 300) {
+            throw new Error(`File Download Error: HTTP ${fileResponse.status}`);
+        }
+
+        if ((fileResponse.headers["content-type"] || "").includes("text/html")) {
+            throw new Error("MediaFire returned a webpage instead of the file.");
+        }
+
+        const fileBuffer = Buffer.from(fileResponse.data);
+
+        if (!fileBuffer.length) {
             throw new Error("Downloaded file is empty.");
         }
 
         const ext = fileName.split(".").pop().toLowerCase();
 
-        const mimeTypes = {
-            apk: "application/vnd.android.package-archive",
-            zip: "application/zip",
-            rar: "application/vnd.rar",
-            pdf: "application/pdf",
-            mp4: "video/mp4",
-            mp3: "audio/mpeg",
-            jpg: "image/jpeg",
-            jpeg: "image/jpeg",
-            png: "image/png",
-            js: "text/javascript",
-            txt: "text/plain",
-            doc: "application/msword",
-            docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-        };
+        let mimetype = "application/octet-stream";
 
-        const mimetype =
-            mimeTypes[ext] || "application/octet-stream";
+        if (ext === "mp4") mimetype = "video/mp4";
+        else if (ext === "apk") mimetype = "application/vnd.android.package-archive";
+        else if (ext === "zip") mimetype = "application/zip";
+        else if (ext === "js") mimetype = "text/javascript";
+        else if (ext === "pdf") mimetype = "application/pdf";
+        else if (ext === "mp3") mimetype = "audio/mpeg";
+        else if (ext === "jpg" || ext === "jpeg") mimetype = "image/jpeg";
+        else if (ext === "png") mimetype = "image/png";
 
+        // STEP 3: Send file
         await conn.sendMessage(from, {
-            document: buffer,
+            document: fileBuffer,
             fileName: fileName,
             mimetype: mimetype,
             caption:
-                `乂 *MEDIAFIRE DOWNLOADER*\n\n` +
-                `◦ *Name:* ${fileName}\n` +
-                `◦ *Size:* ${result.size || "Unknown"}\n` +
-                `◦ *Provider:* MediaFire\n\n` +
-                `© DRAXEN-MINI`
+                `*MediaFire Download*\n\n` +
+                `📄 *File:* ${fileName}\n\n` +
+                `Powered by ᴅʀᴀxᴇɴ-ᴍɪɴɪ`
         }, { quoted: mek });
 
         await conn.sendMessage(from, {
@@ -113,7 +114,7 @@ cmd({
         });
 
     } catch (error) {
-        console.error("MediaFire Error:", error.response?.data || error.message);
+        console.error("MediaFire Error:", error.message);
 
         await conn.sendMessage(from, {
             react: { text: "❌", key: m.key }
@@ -124,3 +125,4 @@ cmd({
         );
     }
 });
+
