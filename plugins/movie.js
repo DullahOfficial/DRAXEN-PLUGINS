@@ -1,4 +1,7 @@
 const axios = require('axios');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 const { cmd } = require('../command');
 
 // Meer's Falcon MD .movie flow, DRAXEN-MINI version.
@@ -8,6 +11,42 @@ const { cmd } = require('../command');
 // Flow: numbered list -> reply with number -> lowest-quality MP4 as document.
 const API = "https://qadeerxd-apis.onrender.com";
 const FOOTER = "\n\n> *© POWERED BY ᴅʀᴀxᴇɴ-ᴍɪɴɪ*";
+
+
+// ─── Falcon MD streamdl helpers (self-contained copy) ───
+// Baileys ka { url } fetch CDN se fail hota hai ("Failed to fetch stream"),
+// is liye Falcon ki tarah pehle temp file mein download, phir disk se bhejo.
+async function downloadToTempFile(url, { timeout = 180000, headers = {}, maxBytes = 2 * 1024 * 1024 * 1024, label = 'file' } = {}) {
+    const tmp = path.join(os.tmpdir(), `draxen-${label}-${Date.now()}-${Math.random().toString(36).slice(2)}.mp4`);
+    const res = await axios.get(url, {
+        responseType: 'stream', timeout, maxRedirects: 5,
+        headers: { 'User-Agent': 'Mozilla/5.0', ...headers },
+        validateStatus: st => st >= 200 && st < 300
+    });
+    let size = 0;
+    await new Promise((resolve, reject) => {
+        const ws = fs.createWriteStream(tmp);
+        const fail = (e) => { try { res.data.destroy(); } catch {} try { ws.destroy(); } catch {} reject(e); };
+        res.data.on('data', (chunk) => {
+            size += chunk.length;
+            if (size > maxBytes) { const e = new Error('File too large — max 2GB.'); e.tooLarge = true; fail(e); }
+        });
+        res.data.on('error', fail);
+        ws.on('error', fail);
+        ws.on('finish', resolve);
+        res.data.pipe(ws);
+    }).catch(async (e) => { await fs.promises.unlink(tmp).catch(() => {}); throw e; });
+    if (!size) { await fs.promises.unlink(tmp).catch(() => {}); throw new Error('Downloaded file empty hai'); }
+    return { path: tmp, size };
+}
+async function sendWithLogs(file, sendFn) {
+    console.log(`Movie sending document from disk: ${(file.size / 1024 / 1024).toFixed(1)} MB`);
+    return sendFn(fs.createReadStream(file.path));
+}
+async function cleanupTempFile(file) {
+    if (file?.path) await fs.promises.unlink(file.path).catch(() => {});
+}
+let movieBusy = false;
 
 function variantsOf(query) {
     return [...new Set([
@@ -60,32 +99,44 @@ async function downloadAndSend(conn, mek, from, reply, hit) {
             await conn.sendMessage(from, { image: { url: hit.poster }, caption: info }, { quoted: mek }).catch(() => reply(info));
         } else await reply(info);
 
-        // Full movie as WhatsApp document, streamed by URL
+        // Falcon method: temp file mein download, phir disk se document
+        if (movieBusy) return reply(`⏳ Ek movie pehle se download ho rahi hai, thoda sabar karke dobara try karo.${FOOTER}`);
+        movieBusy = true;
+        let videoFile = null;
         try {
-            await conn.sendMessage(from, {
-                document: { url: pick.url },
+            const proxyUrl = `${API}/movie/movieboxdownload?subjectId=${encodeURIComponent(hit.subjectId || '')}&detailPath=${encodeURIComponent(hit.detailPath)}&quality=${pick.resolution || 360}&title=${encodeURIComponent(title)}`;
+            const tryUrls = [pick.url, proxyUrl];
+            let lastErr = null;
+            for (const u of tryUrls) {
+                try {
+                    videoFile = await downloadToTempFile(u, {
+                        timeout: 180000,
+                        headers: { 'User-Agent': 'Mozilla/5.0' },
+                        maxBytes: 2 * 1024 * 1024 * 1024,
+                        label: 'movie'
+                    });
+                    break;
+                } catch (e) {
+                    lastErr = e;
+                    console.error('Movie temp download failed:', e.response?.status || '', e.message);
+                }
+            }
+            if (!videoFile) throw lastErr || new Error('download failed');
+            const fileSizeMB = (videoFile.size / 1024 / 1024).toFixed(2);
+            await sendWithLogs(videoFile, (stream) => conn.sendMessage(from, {
+                document: { stream },
                 mimetype: 'video/mp4',
                 fileName: safeName,
-                caption: `🎥 *Movie Downloaded*\n🎬 *Title:* ${title}\n📦 *Size:* ${sizeText(pick) || quality}${FOOTER}`
-            }, { quoted: mek });
+                caption: `🎥 *Movie Downloaded*\n🎬 *Title:* ${title}\n📦 *Size:* ${sizeText(pick) || fileSizeMB + ' MB'}${FOOTER}`
+            }, { quoted: mek }));
             await conn.sendMessage(from, { react: { text: '✅', key: mek.key } }).catch(() => {});
             return;
         } catch (e) {
-            console.error('Movie document send failed:', e.message);
-            // Fallback: Meer's API stream proxy as document URL
-            try {
-                const proxyUrl = `${API}/movie/movieboxdownload?subjectId=${encodeURIComponent(hit.subjectId || '')}&detailPath=${encodeURIComponent(hit.detailPath)}&quality=${pick.resolution || 360}&title=${encodeURIComponent(title)}`;
-                await conn.sendMessage(from, {
-                    document: { url: proxyUrl },
-                    mimetype: 'video/mp4',
-                    fileName: safeName,
-                    caption: `🎥 *Movie Downloaded*\n🎬 *Title:* ${title}\n📦 *Size:* ${sizeText(pick) || quality}${FOOTER}`
-                }, { quoted: mek });
-                await conn.sendMessage(from, { react: { text: '✅', key: mek.key } }).catch(() => {});
-                return;
-            } catch (e2) {
-                console.error('Movie proxy document failed:', e2.message);
-            }
+            console.error('Movie document send failed:', e.response?.status || '', e.message);
+            if (e.tooLarge) return reply(`❌ File too large — max 2GB.${FOOTER}`);
+        } finally {
+            await cleanupTempFile(videoFile);
+            movieBusy = false;
         }
         // Last fallback: direct links (honest message)
         let caption = `⚠️ *${title}* document mein nahi ja saki, ye direct download links hain:\n`;
