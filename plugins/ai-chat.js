@@ -86,28 +86,70 @@ async (conn, mek, m, { from, args, q, reply, react }) => {
 
 cmd({
     pattern: "ai",
-    desc: "Chat with ChatGPT-4o",
+    alias: ["gpt", "chatgpt"],
+    desc: "Chat with ChatGPT",
     category: "ai",
     react: "🤖",
     filename: __filename
 },
-async (conn, mek, m, { from, args, q, reply, react }) => {
+async (conn, mek, m, { from, args, q, reply }) => {
     try {
-        if (!q) return reply("Please provide a message for ChatGPT.\nExample: `.gpt What is artificial intelligence?`");
+        let prompt = (q || args.join(" ")).trim();
 
-        const apiUrl = `https://api.hanggts.xyz/ai/chatgpt4o?text=${encodeURIComponent(q)}`;
-        const { data } = await axios.get(apiUrl);
+        // Allow: .ai gpt hello
+        prompt = prompt.replace(/^gpt\s+/i, "").trim();
 
-        if (!data || !data.status || !data.result || !data.result.data) {
-            await react("❌");
-            return reply("ChatGPT failed to respond. Please try again later.");
+        if (!prompt) {
+            return reply(
+                "🤖 Please provide a question.\n\nExample: .ai What is artificial intelligence?"
+            );
         }
 
-        await reply(`${data.result.data}`);
-    } catch (e) {
-        console.error("Error in GPT command:", e);
-        await react("❌");
-        reply("An error occurred while communicating with ChatGPT.");
+        await conn.sendMessage(from, {
+            react: { text: "⏳", key: m.key }
+        });
+
+        const apiUrl = "https://pro-apis.zone.id/api/ai/gpt";
+
+        const response = await axios.get(apiUrl, {
+            params: {
+                key: "freekey",
+                q: prompt
+            },
+            headers: {
+                "x-api-key": "freekey",
+                "Accept": "application/json"
+            },
+            timeout: 60000
+        });
+
+        console.log("PRO GPT RESPONSE:", response.data);
+
+        if (!response.data?.success || !response.data?.data?.response) {
+            throw new Error("Invalid API response.");
+        }
+
+        const answer = response.data.data.response;
+
+        await reply(answer);
+
+        await conn.sendMessage(from, {
+            react: { text: "✅", key: m.key }
+        });
+
+    } catch (error) {
+        console.error(
+            "PRO GPT ERROR:",
+            error.response?.data || error.message
+        );
+
+        await conn.sendMessage(from, {
+            react: { text: "❌", key: m.key }
+        });
+
+        return reply(
+            `❌ *ChatGPT Error*\n\n${error.response?.data?.message || error.message}`
+        );
     }
 });
 
