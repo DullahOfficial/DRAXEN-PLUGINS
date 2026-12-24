@@ -1,32 +1,62 @@
-const { cmd } = require('../command');
-const axios = require('axios');
+
+const axios = require("axios");
+const { cmd } = require("../command");
 
 cmd({
     pattern: "deepseek",
-    desc: "Chat with Think-Deeper AI model",
+    desc: "Chat with DeepSeek-R1 AI model",
     category: "ai",
     react: "🤔",
     filename: __filename
 },
 async (conn, mek, m, { from, args, q, reply, react }) => {
     try {
-        if (!q) return reply("Please provide a message for the Think AI.\nExample: `.think What is consciousness?`");
+        const prompt = (q || args.join(" ")).trim();
 
-        const apiUrl = `https://api.xyro.site/ai/copilot?text=${encodeURIComponent(q)}&model=think-deeper`;
-        const { data } = await axios.get(apiUrl);
-
-        if (!data || !data.status || !data.data || !data.data.text) {
-            await react("❌");
-            return reply("Think AI failed to respond. Please try again later.");
+        if (!prompt) {
+            return reply(
+                "Please provide a message for DeepSeek AI.\nExample: `.deepseek What is consciousness?`"
+            );
         }
 
-        await reply(`${data.data.text}`);
+        await react("⏳");
+
+        const apiUrl = "https://pro-apis.zone.id/api/ai/deepseek";
+
+        const { data } = await axios.get(apiUrl, {
+            params: {
+                key: "freekey",
+                q: prompt
+            },
+            headers: {
+                "x-api-key": "freekey",
+                "Accept": "application/json"
+            },
+            timeout: 120000
+        });
+
+        if (!data?.success || !data?.data?.response) {
+            await react("❌");
+            return reply("DeepSeek failed to respond. Please try again later.");
+        }
+
+        await reply(data.data.response);
+        await react("✅");
+
     } catch (e) {
-        console.error("Error in Think AI command:", e);
+        console.error(
+            "DeepSeek Error:",
+            e.response?.data || e.message
+        );
+
         await react("❌");
-        reply("An error occurred while communicating with the Think AI.");
+
+        return reply(
+            `An error occurred while communicating with DeepSeek.\nReason: ${e.message}`
+        );
     }
 });
+
 
 // Command 2: gpt-5 model
 cmd({
