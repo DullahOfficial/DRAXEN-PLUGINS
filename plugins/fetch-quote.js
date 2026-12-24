@@ -1,21 +1,45 @@
+
 const axios = require("axios");
 const { cmd } = require("../command");
 
 cmd({
-  pattern: "quote",
-  desc: "Get a random inspiring quote.",
-  category: "fun",
-  react: "💬",
-  filename: __filename
-}, async (conn, m, store, { from, reply }) => {
-  try {
-    const response = await axios.get("https://api.quotable.io/random");
-    const { content, author } = response.data;
+    pattern: "quote",
+    alias: ["inspire", "wisdom"],
+    desc: "Get an inspirational quote",
+    category: "fun",
+    react: "💬",
+    filename: __filename
+},
+async (conn, mek, m, { from, reply }) => {
+    try {
+        const { data } = await axios.get(
+            "https://pro-apis.zone.id/api/fun/quote",
+            {
+                params: { key: "freekey" },
+                headers: {
+                    "x-api-key": "freekey",
+                    "Accept": "application/json"
+                },
+                timeout: 30000
+            }
+        );
 
-    const message = `💬 *"${content}"*\n- ${author}\n\n> *QUOTES BY ᴅʀᴀxᴇɴ-ᴍɪɴɪ*`;
-    reply(message);
-  } catch (error) {
-    console.error("Error fetching quote:", error);
-    reply("⚠️ API issue or coding error, please check the logs!");
-  }
+        if (!data?.success || !data?.data?.quote) {
+            throw new Error("No quote received from API.");
+        }
+
+        const quote = data.data.quote;
+        const author = data.data.author || "Unknown";
+
+        await reply(
+            `╭━━〔 💬 DAILY QUOTE 〕━━╮\n\n` +
+            `❝ ${quote} ❞\n\n` +
+            `✍️ Author: ${author}\n\n` +
+            `╰━━〔 DRAXEN-MINI 〕━━╯`
+        );
+
+    } catch (error) {
+        console.error("QUOTE ERROR:", error.message);
+        await reply("❌ Failed to fetch a quote. Please try again later.");
+    }
 });
