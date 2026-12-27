@@ -1,15 +1,16 @@
-const axios = require("axios");
 const { cmd } = require('../command');
 
 cmd({
     pattern: "pini",
-    alias: ["pinned"],
+    alias: ["pin"],
     desc: "Pin a group message",
     category: "group",
     react: "📌",
     filename: __filename
 },
-async (conn, mek, m, { from, reply, isGroup, isAdmins, isBotAdmins }) => {
+async (conn, mek, m, {
+    from, reply, isGroup, isAdmins, isBotAdmins
+}) => {
     try {
         if (!isGroup) return reply("❌ This command is for groups only.");
 
@@ -26,10 +27,10 @@ async (conn, mek, m, { from, reply, isGroup, isAdmins, isBotAdmins }) => {
         const key = {
             remoteJid: from,
             id: quoted.stanzaId,
-            fromMe: quoted.participant
-                ? false
-                : true,
-            ...(quoted.participant && { participant: quoted.participant })
+            fromMe: false,
+            ...(quoted.participant && {
+                participant: quoted.participant
+            })
         };
 
         await conn.sendMessage(from, {
@@ -54,7 +55,9 @@ cmd({
     react: "📌",
     filename: __filename
 },
-async (conn, mek, m, { from, reply, isGroup, isAdmins, isBotAdmins }) => {
+async (conn, mek, m, {
+    from, reply, isGroup, isAdmins, isBotAdmins
+}) => {
     try {
         if (!isGroup) return reply("❌ This command is for groups only.");
 
@@ -71,10 +74,10 @@ async (conn, mek, m, { from, reply, isGroup, isAdmins, isBotAdmins }) => {
         const key = {
             remoteJid: from,
             id: quoted.stanzaId,
-            fromMe: quoted.participant
-                ? false
-                : true,
-            ...(quoted.participant && { participant: quoted.participant })
+            fromMe: false,
+            ...(quoted.participant && {
+                participant: quoted.participant
+            })
         };
 
         await conn.sendMessage(from, {
