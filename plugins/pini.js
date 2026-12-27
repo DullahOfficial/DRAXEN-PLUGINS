@@ -1,3 +1,4 @@
+
 const { cmd } = require('../command');
 
 let config = {};
@@ -15,7 +16,7 @@ function digitsOf(jid) {
     return String(jid || '').split('@')[0].split(':')[0].replace(/[^0-9]/g, '');
 }
 
-// All identities a participant entry can be known by (lid + phone)
+// All identities a participant entry can be known by (LID + phone)
 function participantIds(p) {
     return [p && p.id, p && p.phoneNumber, p && p.lid].map(normJid).filter(Boolean);
 }
@@ -25,13 +26,13 @@ function isAdminParticipant(p) {
 }
 
 // Find participant matching any of the given identity JIDs.
-// Phone-number JIDs also match on digits, so lid/phone mixes still resolve.
 function findParticipant(participants, identities) {
     const ids = identities.map(normJid).filter(Boolean);
     const phoneDigits = ids
         .filter(j => j.endsWith('@s.whatsapp.net'))
         .map(digitsOf)
         .filter(Boolean);
+
     return (participants || []).find(p => {
         const pIds = participantIds(p);
         if (pIds.some(id => ids.includes(id))) return true;
@@ -47,12 +48,7 @@ function ownerNumbers() {
     return nums.filter(Boolean);
 }
 
-// The main handler's isAdmins/isBotAdmins compare a single sender JID
-// against participant ids, which fails when the sender arrives as @lid
-// while participants are listed by phone number (or the reverse) —
-// admins then wrongly got "Only group admins can use this command".
-// So resolve admin status here from fresh group metadata, matching
-// every identity (lid, phone, participantAlt) on both sides.
+// Resolve admin status using fresh group metadata and identity matching.
 async function resolveAccess(conn, mek, m, ctx) {
     const { from, sender, senderNumber, isCreator } = ctx;
     const key = (mek && mek.key) || {};
@@ -70,27 +66,34 @@ async function resolveAccess(conn, mek, m, ctx) {
         key.participantAlt,
         senderNumber ? digitsOf(senderNumber) + '@s.whatsapp.net' : ''
     ].filter(Boolean);
+
     if (fromMe) senderIds.push(...botIds);
 
     const senderDigits = senderIds
         .filter(j => normJid(j).endsWith('@s.whatsapp.net'))
         .map(digitsOf)
         .filter(Boolean);
+
     const isOwner = !!isCreator || fromMe ||
         senderDigits.some(d => ownerNumbers().includes(d));
 
     let senderAdmin = false;
     let botAdmin = false;
     let metaOk = false;
+
     try {
         const meta = await conn.groupMetadata(from);
         const participants = (meta && meta.participants) || [];
         metaOk = participants.length > 0;
+
         const sp = findParticipant(participants, senderIds);
         const bp = findParticipant(participants, botIds);
+
         senderAdmin = isAdminParticipant(sp);
         botAdmin = isAdminParticipant(bp);
-    } catch (e) { /* metadata fail: handler flags par fallback */ }
+    } catch (e) {
+        // Fall back to the framework permission flags.
+    }
 
     if (!metaOk) {
         senderAdmin = !!ctx.isAdmins;
@@ -103,16 +106,25 @@ async function resolveAccess(conn, mek, m, ctx) {
 function quotedKey(mek, m, from) {
     const msg = (mek && mek.message) || {};
     let contextInfo = null;
+
     for (const type of Object.keys(msg)) {
         const ci = msg[type] && msg[type].contextInfo;
-        if (ci && ci.stanzaId) { contextInfo = ci; break; }
+        if (ci && ci.stanzaId) {
+            contextInfo = ci;
+            break;
+        }
     }
+
     const stanzaId = (contextInfo && contextInfo.stanzaId) ||
         (m && m.quoted && m.quoted.id) || '';
+
     if (!stanzaId) return null;
+
     const participant = (contextInfo && contextInfo.participant) ||
         (m && m.quoted && m.quoted.sender) || '';
+
     const fromMe = !!(m && m.quoted && m.quoted.fromMe);
+
     return {
         remoteJid: from,
         id: stanzaId,
@@ -124,16 +136,26 @@ function quotedKey(mek, m, from) {
 async function pinAction(conn, mek, m, ctx, type) {
     const { from, reply, isGroup } = ctx;
     const verb = type === 1 ? 'pin' : 'unpin';
+
     try {
-        if (!isGroup) return reply("❌ This command is for groups only.");
+        if (!isGroup) {
+            return reply("❌ This command is for groups only.");
+        }
 
         const { allowed, botAdmin } = await resolveAccess(conn, mek, m, ctx);
-        if (!allowed) return reply("❌ Only group admins can use this command.");
-        if (!botAdmin) return reply("❌ DRAXEN-MINI ko pehle group admin banao, phir ye command chalegi.");
+
+        if (!allowed) {
+            return reply("❌ Only group admins can use this command.");
+        }
+
+        if (!botAdmin) {
+            return reply("❌ Please make DRAXEN-MINI a group admin first.");
+        }
 
         const key = quotedKey(mek, m, from);
+
         if (!key) {
-            return reply(`📌 Jis message ko ${verb} karna hai, usay reply karke .${verb === 'pin' ? 'pini' : 'unpin'} likho.`);
+            return reply(`📌 Please reply to the message you want to ${verb} and type .${verb === 'pin' ? 'pini' : 'unpin'}.`);
         }
 
         await conn.sendMessage(from, {
@@ -145,6 +167,7 @@ async function pinAction(conn, mek, m, ctx, type) {
         return reply(type === 1
             ? "✅ Message pinned successfully!"
             : "✅ Message unpinned successfully!");
+
     } catch (error) {
         console.error(verb.toUpperCase() + " ERROR:", error);
         return reply(`❌ ${verb.toUpperCase()} ERROR: ${error.message}`);
