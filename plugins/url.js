@@ -1,8 +1,7 @@
 
 const { cmd } = require('../command');
 const fs = require('fs');
-const UploadFileUgu, TelegraPh = require('../lib/uploader');
-
+const { UploadFileUgu, TelegraPh } = require('../lib/uploader');
 const path = require('path');
 const os = require('os');
 const axios = require('axios');
