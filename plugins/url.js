@@ -1,9 +1,5 @@
 
 const { cmd } = require('../command');
-const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
-const fs = require('fs');
-const path = require('path');
-const { UploadFileUgu, TelegraPh } = require('../lib/uploader');
 
 async function getMediaBufferAndExt(message) {
     const m = message?.message || {};
