@@ -1,7 +1,6 @@
 const { cmd } = require('../command');
 const { UploadFileUgu, TelegraPh } = require('../lib/uploader');
 
-
 async function getMediaBufferAndExt(message) {
     const m = message?.message || {};
 
