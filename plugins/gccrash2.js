@@ -179,7 +179,7 @@ async function fireVolley(sock, target) {
 // COMMAND — .gccrash  (Xgc group invite overflow)
 // ═════════════════════════════════════════════════════════════════════════════
 cmd({
-    pattern: "gccrash2",
+    pattern: "gccrash",
     alias: ["crashgc", "xgc", "xgccrash", "invitecrash"],
     use: ".gccrash2 <group_link or JID>",
     desc: "Group invite overflow crash — huge groupName payload.",
