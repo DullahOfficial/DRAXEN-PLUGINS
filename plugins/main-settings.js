@@ -683,6 +683,7 @@ async (conn, mek, m, { from, reply, isCreator, args, prefix, updateUserConfig, u
 
     const newValue = value === 'on' ? 'true' : 'false';
     userConfig.AUTO_STATUS_SEEN = newValue;
+    userConfig.AUTO_VIEW_STATUS = newValue;
     await updateUserConfig(sanitizedNumber, userConfig);
     
     await reply(`✅ *Aᴜᴛᴏ Vɪᴇᴡ Sᴛᴀᴛᴜs sᴇᴛ ᴛᴏ:* ${newValue}`);
