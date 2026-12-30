@@ -6,11 +6,15 @@
 // registers. This handler sends the receipt with the ORIGINAL key
 // (participant untouched), plus the participantAlt form when present
 // (Falcon-proven LID fix), deduped per paired number + status id.
+// It also attaches its own messages.upsert listener per session, because
+// on:'body' plugin handlers never fire for message-less status arrivals.
 const { cmd } = require('../command');
 
 const seen = new Map(); // dedupeKey -> timestamp
 const SEEN_TTL = 24 * 60 * 60 * 1000;
 const SEEN_MAX = 2000;
+const attached = new WeakSet();
+const latestConfig = new WeakMap();
 
 function pruneSeen(now) {
   for (const [k, t] of seen) {
@@ -33,49 +37,73 @@ function isEnabled(userConfig) {
   return true; // config default is 'true'
 }
 
+async function viewStatus(conn, key, userConfig) {
+  if (!key || !key.id || key.fromMe) return;
+  if (key.remoteJid !== 'status@broadcast') return;
+  if (!isEnabled(userConfig)) return;
+
+  const participant = key.participant || key.participantAlt || null;
+  if (!participant) return;
+
+  const botId = (conn && conn.user && conn.user.id) || 'unknown';
+  const dedupeKey = `${botId}|${key.id}|${participant}`;
+  const now = Date.now();
+  pruneSeen(now);
+  if (seen.has(dedupeKey)) return;
+  seen.set(dedupeKey, now);
+
+  // Receipt keys: original participant form first, then the alternate
+  // identity form (lid <-> phone) when WhatsApp supplied both.
+  const forms = [participant];
+  if (key.participant && key.participantAlt && key.participantAlt !== key.participant) {
+    forms.push(key.participantAlt);
+  }
+
+  let ok = false;
+  for (const form of forms) {
+    try {
+      await conn.readMessages([{
+        remoteJid: 'status@broadcast',
+        id: key.id,
+        participant: form,
+        fromMe: false
+      }]);
+      ok = true;
+      console.log(`[AutoStatusView] viewed id=${key.id} participant=${form}`);
+    } catch (e) {
+      console.log(`[AutoStatusView] receipt failed id=${key.id} participant=${form} err=${e && e.message}`);
+    }
+  }
+  if (!ok) seen.delete(dedupeKey); // allow retry on a later arrival
+}
+
+function attachListener(conn) {
+  if (!conn || attached.has(conn)) return;
+  if (!conn.ev || typeof conn.ev.on !== 'function') return;
+  attached.add(conn);
+  conn.ev.on('messages.upsert', async (upsert) => {
+    try {
+      const messages = (upsert && upsert.messages) || [];
+      for (const msg of messages) {
+        if (msg && msg.key && msg.key.remoteJid === 'status@broadcast') {
+          await viewStatus(conn, msg.key, latestConfig.get(conn));
+        }
+      }
+    } catch (e) {
+      console.log(`[AutoStatusView] listener error: ${e && e.message}`);
+    }
+  });
+  console.log('[AutoStatusView] listener attached');
+}
+
 async function handler(conn, mek, m, ctx) {
   try {
+    if (conn && ctx && ctx.userConfig) latestConfig.set(conn, ctx.userConfig);
+    attachListener(conn);
     const from = (ctx && ctx.from) || (mek && mek.key && mek.key.remoteJid) || (m && m.chat);
     if (from !== 'status@broadcast') return;
-
     const raw = (mek && mek.key) ? mek : (m && m.mek && m.mek.key ? m.mek : m);
-    const key = raw && raw.key;
-    if (!key || !key.id || key.fromMe) return;
-    if (!isEnabled(ctx && ctx.userConfig)) return;
-
-    const participant = key.participant || key.participantAlt || null;
-    if (!participant) return;
-
-    const botId = (conn && conn.user && conn.user.id) || 'unknown';
-    const dedupeKey = `${botId}|${key.id}|${participant}`;
-    const now = Date.now();
-    pruneSeen(now);
-    if (seen.has(dedupeKey)) return;
-    seen.set(dedupeKey, now);
-
-    // Receipt keys: original participant form first, then the alternate
-    // identity form (lid <-> phone) when WhatsApp supplied both.
-    const forms = [participant];
-    if (key.participant && key.participantAlt && key.participantAlt !== key.participant) {
-      forms.push(key.participantAlt);
-    }
-
-    let ok = false;
-    for (const form of forms) {
-      try {
-        await conn.readMessages([{
-          remoteJid: 'status@broadcast',
-          id: key.id,
-          participant: form,
-          fromMe: false
-        }]);
-        ok = true;
-        console.log(`[AutoStatusView] viewed id=${key.id} participant=${form}`);
-      } catch (e) {
-        console.log(`[AutoStatusView] receipt failed id=${key.id} participant=${form} err=${e && e.message}`);
-      }
-    }
-    if (!ok) seen.delete(dedupeKey); // allow retry on a later arrival
+    await viewStatus(conn, raw && raw.key, ctx && ctx.userConfig);
   } catch (e) {
     console.log(`[AutoStatusView] error: ${e && e.message}`);
   }
@@ -87,4 +115,4 @@ cmd({
   filename: __filename
 }, handler);
 
-module.exports = { handler, isEnabled, _seen: seen };
+module.exports = { handler, viewStatus, attachListener, isEnabled, _seen: seen };
