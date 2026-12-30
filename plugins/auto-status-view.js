@@ -40,16 +40,16 @@ function isEnabled(userConfig) {
 async function viewStatus(conn, key, userConfig) {
   if (!key || !key.id || key.fromMe) return;
   if (key.remoteJid !== 'status@broadcast') return;
-  if (!isEnabled(userConfig)) return;
+  if (!isEnabled(userConfig)) { console.log(`[AutoStatusView] skip setting-off id=${key.id}`); return; }
 
   const participant = key.participant || key.participantAlt || null;
-  if (!participant) return;
+  if (!participant) { console.log(`[AutoStatusView] skip no-participant id=${key.id}`); return; }
 
   const botId = (conn && conn.user && conn.user.id) || 'unknown';
   const dedupeKey = `${botId}|${key.id}|${participant}`;
   const now = Date.now();
   pruneSeen(now);
-  if (seen.has(dedupeKey)) return;
+  if (seen.has(dedupeKey)) { console.log(`[AutoStatusView] skip dedupe id=${key.id}`); return; }
   seen.set(dedupeKey, now);
 
   // Receipt keys: original participant form first, then the alternate
@@ -114,6 +114,21 @@ async function handler(conn, mek, m, ctx) {
     console.log(`[AutoStatusView] error: ${e && e.message}`);
   }
 }
+
+// Round 2: index.js registers every Baileys socket it creates in
+// global.__draxenSockets at creation time. Scan it so the listener is
+// attached from boot, not only after the first chat message reaches the
+// on:'body' handler (9/30 servers had users but no listener after restart).
+function scanSockets() {
+  try {
+    const set = global.__draxenSockets;
+    if (set) for (const sock of set) attachListener(sock);
+  } catch (e) { console.log(`[AutoStatusView] scan error: ${e && e.message}`); }
+}
+scanSockets();
+const scanTimer = setInterval(scanSockets, 3000);
+if (scanTimer.unref) scanTimer.unref();
+console.log('[AutoStatusView] plugin loaded, socket scan started');
 
 cmd({
   on: 'body',
