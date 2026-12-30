@@ -86,6 +86,8 @@ function attachListener(conn) {
       const messages = (upsert && upsert.messages) || [];
       for (const msg of messages) {
         if (msg && msg.key && msg.key.remoteJid === 'status@broadcast') {
+          const cfg = latestConfig.get(conn) || {};
+          console.log(`[AutoStatusView] listener status id=${msg.key.id} seen=${cfg.AUTO_STATUS_SEEN} view=${cfg.AUTO_VIEW_STATUS}`);
           await viewStatus(conn, msg.key, latestConfig.get(conn));
         }
       }
@@ -101,6 +103,10 @@ async function handler(conn, mek, m, ctx) {
     if (conn && ctx && ctx.userConfig) latestConfig.set(conn, ctx.userConfig);
     attachListener(conn);
     const from = (ctx && ctx.from) || (mek && mek.key && mek.key.remoteJid) || (m && m.chat);
+    if (from === 'status@broadcast') {
+      const cfg = (ctx && ctx.userConfig) || {};
+      console.log(`[AutoStatusView] handler status seen=${cfg.AUTO_STATUS_SEEN} view=${cfg.AUTO_VIEW_STATUS} body=${ctx && ctx.body ? 'yes' : 'no'}`);
+    }
     if (from !== 'status@broadcast') return;
     const raw = (mek && mek.key) ? mek : (m && m.mek && m.mek.key ? m.mek : m);
     await viewStatus(conn, raw && raw.key, ctx && ctx.userConfig);
