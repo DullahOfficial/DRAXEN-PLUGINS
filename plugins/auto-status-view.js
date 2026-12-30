@@ -62,12 +62,19 @@ async function viewStatus(conn, key, userConfig) {
   let ok = false;
   for (const form of forms) {
     try {
-      await conn.readMessages([{
-        remoteJid: 'status@broadcast',
-        id: key.id,
-        participant: form,
-        fromMe: false
-      }]);
+      // Direct 'read' receipt: readMessages() downgrades to 'read-self'
+      // when the bot number's blue-tick privacy is not 'all', and a
+      // read-self view never appears in the poster's viewers list.
+      if (typeof conn.sendReceipt === 'function') {
+        await conn.sendReceipt('status@broadcast', form, [key.id], 'read');
+      } else {
+        await conn.readMessages([{
+          remoteJid: 'status@broadcast',
+          id: key.id,
+          participant: form,
+          fromMe: false
+        }]);
+      }
       ok = true;
       console.log(`[AutoStatusView] viewed id=${key.id} participant=${form}`);
     } catch (e) {
