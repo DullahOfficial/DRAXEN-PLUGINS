@@ -3,7 +3,7 @@
 const axios = require('axios');
 
 const FOOTER = '\n\n> Draxen is fast';
-const PAIR_LINK = '\n> 🔗 Pair: https://dullahxmd-v2.vercel.app';
+const PAIR_LINK = '\n> 🔗 Pair: https://draxen-mini-bot.vercel.app';
 
 module.exports = {
     name: 'play',
