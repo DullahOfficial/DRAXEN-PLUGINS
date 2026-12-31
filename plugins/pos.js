@@ -5,7 +5,7 @@ const { cmd } = require('../command');
 const BASE_URL = 'https://dullahxmd-apis-2bd4d68b234d.herokuapp.com';
 
 cmd({
-    pattern: 'screenshot',
+    pattern: 'pos',
     alias: ['ss', 'webshot'],
     desc: 'Take a screenshot of any website',
     category: 'tools',
