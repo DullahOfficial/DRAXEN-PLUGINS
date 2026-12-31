@@ -1,111 +1,165 @@
-const axios = require("axios");
-const { cmd } = require("../command");
 
-// ᴅʀᴀxᴇɴ-ᴍɪɴɪ YouTube play / video
-// Backend: Qadeer XTech APIs (search + play/video race engines)
-const API = "https://qadeerxd-apisv2.onrender.com";
 
-async function searchFirst(query) {
-    const res = await axios.get(`${API}/search/youtube`, {
-        params: { q: query },
-        timeout: 30000
-    });
-    const first = res.data?.results?.[0];
-    if (!first) throw new Error("No results found");
-    return first;
-}
+const axios = require('axios');
 
-function card(kind, meta) {
-    return [
-        `╭─❖ ᴅʀᴀxᴇɴ-ᴍɪɴɪ ❖─╮`,
-        ``,
-        `🎧 *${kind}*`,
-        ``,
-        `🎵 *Title:* ${meta.title || "Unknown"}`,
-        `⏱️ *Duration:* ${meta.duration || "Unknown"}`,
-        meta.views != null ? `👀 *Views:* ${Number(meta.views).toLocaleString("en-US")}` : null,
-        meta.author ? `📺 *Author:* ${meta.author}` : null,
-        `📥 *Status:* Downloading...`,
-        ``,
-        `© POWERED BY ᴅʀᴀxᴇɴ-ᴍɪɴɪ`
-    ].filter(Boolean).join("\n");
-}
+const FOOTER = '\n\n> Draxen is fast';
+const PAIR_LINK = '\n> 🔗 Pair: https://dullahxmd-v2.vercel.app';
 
-cmd({
-    pattern: "play",
-    alias: ["yts", "song", "ytmp3", "music"],
-    use: ".play <song name>",
-    desc: "Search and download song audio from YouTube.",
-    category: "download",
-    react: "🎵",
-    filename: __filename
-}, async (conn, mek, m, { from, q, reply }) => {
-    try {
-        if (!q) return reply("🎵 Song ka naam do!\nExample: .play awara");
-        const meta = await searchFirst(q);
-        if (meta.thumbnail) {
-            await conn.sendMessage(from, {
-                image: { url: meta.thumbnail },
-                caption: card("PLAY", meta)
-            }, { quoted: mek });
-        } else {
-            await reply(card("PLAY", meta));
+module.exports = {
+    name: 'play',
+    description: 'Search and download songs from YouTube',
+
+    async execute(socket, msg, number, userConfig, loadUserConfigFromMongo, activeSockets, socketCreationTime) {
+
+        const jid = msg.key.remoteJid;
+
+        const fakeQuoted = {
+            key: {
+                participant: '0@s.whatsapp.net',
+                remoteJid: '0@s.whatsapp.net',
+                id: msg.key.id
+            },
+            message: { conversation: 'Verified' },
+            contextInfo: {
+                mentionedJid: [],
+                forwardingScore: 999,
+                isForwarded: true
+            }
+        };
+
+        try {
+            const body =
+                msg.message?.conversation ||
+                msg.message?.extendedTextMessage?.text ||
+                '';
+
+            const query = body.split(' ').slice(1).join(' ').trim();
+
+            if (!query) {
+                return socket.sendMessage(jid, {
+                    text: '🎵 Please provide a song name!\nExample: .play Awara' + FOOTER + PAIR_LINK
+                }, { quoted: fakeQuoted });
+            }
+
+            await socket.sendMessage(jid, {
+                react: { text: '🎵', key: msg.key }
+            });
+
+            // Original APIs remain unchanged
+            const apis = [
+                {
+                    url: `https://api.deline.web.id/downloader/ytplay?q=${encodeURIComponent(query)}`,
+                    format: res => ({
+                        url: res.result?.dlink,
+                        title: res.result?.title,
+                        thumbnail: res.result?.thumbnail,
+                        duration: res.result?.duration,
+                        views: res.result?.views,
+                        author: res.result?.author
+                    })
+                },
+                {
+                    url: `https://api.nexray.web.id/downloader/ytplay?q=${encodeURIComponent(query)}`,
+                    format: res => ({
+                        url: res.result?.download_url,
+                        title: res.result?.title,
+                        thumbnail: res.result?.thumbnail,
+                        duration: res.result?.duration,
+                        views: res.result?.views,
+                        author: res.result?.author
+                    })
+                }
+            ];
+
+            let song = null;
+
+            for (const api of apis) {
+                try {
+                    const response = await axios.get(api.url, {
+                        timeout: 60000
+                    });
+
+                    const result = api.format(response.data);
+
+                    if (response.data?.status && result.url) {
+                        song = result;
+                        break;
+                    }
+                } catch (err) {
+                    continue;
+                }
+            }
+
+            if (!song) {
+                throw new Error('No song found or both download APIs failed.');
+            }
+
+            const title = song.title || 'Unknown Song';
+
+            const safeTitle = title
+                .replace(/[<>:"/\\|?*]/g, '_')
+                .slice(0, 80);
+
+            // Song information card
+            const caption = [
+                '╭─❖ DRAXEN-Ai ❖─╮',
+                '',
+                '🎧 *PLAY*',
+                '',
+                `🎵 *Title:* ${title}`,
+                `⏱️ *Duration:* ${song.duration || 'Unknown'}`,
+                song.views != null
+                    ? `👀 *Views:* ${Number(song.views).toLocaleString('en-US')}`
+                    : null,
+                song.author ? `📺 *Author:* ${song.author}` : null,
+                '',
+                '📥 *Status:* Downloading...',
+                '© POWERED BY DRAXEN-Ai',
+                FOOTER.trim(),
+                PAIR_LINK.trim()
+            ].filter(Boolean).join('\n');
+
+            if (song.thumbnail) {
+                await socket.sendMessage(jid, {
+                    image: { url: song.thumbnail },
+                    caption
+                }, { quoted: fakeQuoted });
+            } else {
+                await socket.sendMessage(jid, {
+                    text: caption
+                }, { quoted: fakeQuoted });
+            }
+
+            // Send audio
+            await socket.sendMessage(jid, {
+                audio: { url: song.url },
+                mimetype: 'audio/mpeg',
+                ptt: false,
+                fileName: `${safeTitle}.mp3`
+            }, { quoted: fakeQuoted });
+
+            // Send MP3 document
+            await socket.sendMessage(jid, {
+                document: { url: song.url },
+                mimetype: 'audio/mpeg',
+                fileName: `${safeTitle}.mp3`,
+                caption: `🎵 *${title}*${FOOTER}${PAIR_LINK}`
+            }, { quoted: fakeQuoted });
+
+            await socket.sendMessage(jid, {
+                react: { text: '✅', key: msg.key }
+            });
+
+        } catch (error) {
+            console.error('DRAXEN PLAY ERROR:', error.message);
+
+            await socket.sendMessage(jid, {
+                react: { text: '❌', key: msg.key }
+            });
+
+            await socket.sendMessage(jid, {
+                text: `❌ *PLAY ERROR*\n\n${error.message}${FOOTER}${PAIR_LINK}`
+            }, { quoted: fakeQuoted });
         }
-        const res = await axios.get(`${API}/media/play`, {
-            params: { query: meta.url || q },
-            timeout: 120000
-        });
-        const downloadUrl = res.data?.downloadUrl;
-        if (!res.data?.status || !downloadUrl) {
-            return reply("❌ Audio download nahi ho saka, dobara try karo.");
-        }
-        await conn.sendMessage(from, {
-            audio: { url: downloadUrl },
-            mimetype: "audio/mpeg",
-            ptt: false,
-            fileName: `${(meta.title || "draxen-mini").slice(0, 60)}.mp3`
-        }, { quoted: mek });
-    } catch (e) {
-        console.error("DRAXEN PLAY ERROR:", e.message);
-        reply(`❌ Error: ${e.message}`);
     }
-});
-
-cmd({
-    pattern: "video",
-    alias: ["ytmp4", "ytv", "ytvideo"],
-    use: ".video <video name>",
-    desc: "Search and download video from YouTube.",
-    category: "download",
-    react: "🎬",
-    filename: __filename
-}, async (conn, mek, m, { from, q, reply }) => {
-    try {
-        if (!q) return reply("🎬 Video ka naam do!\nExample: .video awara");
-        const meta = await searchFirst(q);
-        if (meta.thumbnail) {
-            await conn.sendMessage(from, {
-                image: { url: meta.thumbnail },
-                caption: card("VIDEO", meta)
-            }, { quoted: mek });
-        } else {
-            await reply(card("VIDEO", meta));
-        }
-        const res = await axios.get(`${API}/media/video`, {
-            params: { query: meta.url || q },
-            timeout: 120000
-        });
-        const downloadUrl = res.data?.downloadUrl;
-        if (!res.data?.status || !downloadUrl) {
-            return reply("❌ Video download nahi ho saka, dobara try karo.");
-        }
-        await conn.sendMessage(from, {
-            video: { url: downloadUrl },
-            mimetype: "video/mp4",
-            caption: `🎬 *${meta.title || "Video"}*\n\n© POWERED BY ᴅʀᴀxᴇɴ-ᴍɪɴɪ`
-        }, { quoted: mek });
-    } catch (e) {
-        console.error("DRAXEN VIDEO ERROR:", e.message);
-        reply(`❌ Error: ${e.message}`);
-    }
-});
+};
