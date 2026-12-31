@@ -1,6 +1,5 @@
-
-
 const axios = require('axios');
+const { cmd } = require("../command");
 
 const FOOTER = '\n\n> Draxen is fast';
 const PAIR_LINK = '\n> 🔗 Pair: https://draxen-mini-bot.vercel.app';
